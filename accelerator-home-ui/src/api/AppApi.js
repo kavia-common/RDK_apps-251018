@@ -72,7 +72,7 @@ export default class AppApi {
       header.append('pragma', 'no-cache');
       header.append('cache-control', 'no-cache');
 
-      fetch("https://apps.rdkcentral.com/rdk-apps/accelerator-home-ui/index.html", { method: 'GET', headers: header, }).then(res => {
+      fetch("https://example.com/index.html", { method: 'GET', headers: header, }).then(res => {
         if (res.status >= 200 && res.status <= 300) {
           console.log("AppAPI Connected to internet");
           resolve(true)
@@ -162,7 +162,7 @@ export default class AppApi {
           resolve(result)
         })
         .catch(err => {
-          console.error("AppAPI Controller plugin status check failed.");
+          console.error("AppAPI Controller plugin '"+plugin+"' status check failed.");
           reject(err)
         })
     })
@@ -563,7 +563,7 @@ export default class AppApi {
           if (!url.endsWith("&")) {
             url += "&"
           }
-          url += ((Storage.get("appplicationType") === callsign)? "inApp=true":"inApp=false")
+          url += ((Storage.get("applicationType") === callsign)? "inApp=true":"inApp=false")
         }
         if (!url.includes("launch=")) {
           if (!url.endsWith("&")) {
@@ -1715,6 +1715,52 @@ export default class AppApi {
     })
   }
 
+  getNetworkStandbyMode() {
+    return new Promise((resolve, reject) => {
+      thunder.call('org.rdk.System', 'getNetworkStandbyMode').then(result => {
+          resolve(result)
+        }).catch(err => {
+          console.error("AppAPI getNetworkStandbyMode error:", JSON.stringify(err, 3, null))
+          reject(err)
+        })
+    })
+  }
+
+  getRFCConfig(rfcParamsList) {
+    return new Promise((resolve, reject) => {
+      thunder.call('org.rdk.System', 'getRFCConfig', rfcParamsList).then(result => {
+          if (result.success) resolve(result)
+          reject(false)
+        }).catch(err => {
+          console.error("AppAPI getRFCConfig error:", JSON.stringify(err, 3, null))
+          reject(err)
+        })
+    })
+  }
+
+  setNetworkStandbyMode(nwStandby = true) {
+    return new Promise((resolve, reject) => {
+      thunder.call('org.rdk.System', 'setNetworkStandbyMode', { nwStandby: nwStandby }).then(result => {
+          resolve(result.success)
+        }).catch(err => {
+          console.error("AppAPI setNetworkStandbyMode error:", JSON.stringify(err, 3, null))
+          reject(err)
+        })
+    })
+  }
+
+  setWakeupSrcConfiguration(params) {
+    console.log("AppAPI: setWakeupSrcConfiguration params:", JSON.stringify(params));
+    return new Promise((resolve, reject) => {
+      thunder.call('org.rdk.System', 'setWakeupSrcConfiguration', params).then(result => {
+          resolve(result.success)
+        }).catch(err => {
+          console.error("AppAPI setWakeupSrcConfiguration error:", JSON.stringify(err, 3, null))
+          reject(err)
+        })
+    })
+  }
+
   registerChangeLocation() {
     thunder
       .call('Controller', 'activate', { callsign: "LocationSync" })
@@ -1850,7 +1896,7 @@ export default class AppApi {
     })
   }
 
-  muteStatus(port) {
+  getMuted(port) {
     return new Promise((resolve, reject) => {
       thunder
         .call('org.rdk.DisplaySettings', 'getMuted', {

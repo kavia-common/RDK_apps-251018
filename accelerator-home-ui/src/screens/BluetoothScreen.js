@@ -191,7 +191,6 @@ export default class BluetoothScreen extends Lightning.Component {
   }
 
   _focus() {
-
     this._setState('AddADevice')
     this._enable()
     if (this._bluetooth) {
@@ -206,7 +205,7 @@ export default class BluetoothScreen extends Lightning.Component {
   _handleBack() {
     if(!Router.isNavigating()){
       Router.navigate('settings')
-      }
+    }
   }
   /**
    * Function to be excuted when the Bluetooth screen is enabled.
@@ -226,7 +225,9 @@ export default class BluetoothScreen extends Lightning.Component {
    * Function to be executed when the Bluetooth screen is disabled from the screen.
    */
   _disable() {
-    Registry.clearInterval(this.scanTimer)
+    if (this.scanTimer) {
+      Registry.clearInterval(this.scanTimer)
+    }
     this._bt.stopScan()
   }
 
@@ -338,6 +339,7 @@ export default class BluetoothScreen extends Lightning.Component {
           } else return device
         }
       })
+      this._availableNetworks.tag('List').rollMax=this._otherList.length*90
       this._availableNetworks.h = this._otherList.length * 90
       this._availableNetworks.tag('List').h = this._otherList.length * 90
       this._availableNetworks.tag('List').items = this._otherList.map((item, index) => {
@@ -359,10 +361,10 @@ export default class BluetoothScreen extends Lightning.Component {
       this._bt.pair(this._availableNetworks.tag('List').element._item.deviceID).then(result => {
         let btName = this._availableNetworks.tag('List').element._item.name
         if (result.success) {
-          this.widgets.fail.notify({ title: btName, msg: 'Pairing Succesful' })
+          this.widgets.fail.notify({ title: btName, msg: Language.translate('Pairing Successful') })
           Router.focusWidget('Fail')
         } else {
-          this.widgets.fail.notify({ title: btName, msg: 'Pairing Failed' })
+          this.widgets.fail.notify({ title: btName, msg: Language.translate('Pairing Failed') })
           Router.focusWidget('Fail')
         }
         this.hideAvailableDevices()
@@ -376,11 +378,11 @@ export default class BluetoothScreen extends Lightning.Component {
         .then(result => {
           let btName = this._pairedNetworks.tag('List').element._item.name
           if (!result) {
-            this.widgets.fail.notify({ title: btName, msg: 'Connection Failed' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Connection Failed') })
             Router.focusWidget('Fail')
           } else {
             this._bt.setAudioStream(this._pairedNetworks.tag('List').element._item.deviceID)
-            this.widgets.fail.notify({ title: btName, msg: 'Connection Successful' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Connection Successful') })
             Router.focusWidget('Fail')
           }
         })
@@ -393,10 +395,10 @@ export default class BluetoothScreen extends Lightning.Component {
         .then(result => {
           let btName = this._pairedNetworks.tag('List').element._item.name
           if (!result) {
-            this.widgets.fail.notify({ title: btName, msg: 'Failed to Disconnect' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Failed to Disconnect') })
             Router.focusWidget('Fail')
           } else {
-            this.widgets.fail.notify({ title: btName, msg: 'Disconnected' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Disconnected') })
             Router.focusWidget('Fail')
           }
         })
@@ -404,10 +406,10 @@ export default class BluetoothScreen extends Lightning.Component {
       this._bt.unpair(this._pairedNetworks.tag('List').element._item.deviceID).then(result => {
         let btName = this._pairedNetworks.tag('List').element._item.name
         if (result) {
-          this.widgets.fail.notify({ title: btName, msg: 'Unpaired' })
+          this.widgets.fail.notify({ title: btName, msg: Language.translate('Unpaired') })
           Router.focusWidget('Fail')
         } else {
-          this.widgets.fail.notify({ title: btName, msg: 'Unpairing Failed' })
+          this.widgets.fail.notify({ title: btName, msg: Language.translate('Unpairing Failed') })
           Router.focusWidget('Fail')
         }
       })
@@ -607,12 +609,12 @@ export default class BluetoothScreen extends Lightning.Component {
         let btName = notification.name
         if (notification.connected) {
           if (this.widgets.fail) {
-            this.widgets.fail.notify({ title: btName, msg: 'CONNECTED' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Connected') })
             Router.focusWidget('Fail')
           }
         } else {
           if (this.widgets.fail) {
-            this.widgets.fail.notify({ title: btName, msg: 'DISCONNECTED' })
+            this.widgets.fail.notify({ title: btName, msg: Language.translate('Disconnected') })
             Router.focusWidget('Fail')
           }
         }

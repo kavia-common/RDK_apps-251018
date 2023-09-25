@@ -155,7 +155,7 @@ export default class App extends Router.App {
     let self = this;
     console.log(key, key.keyCode)
     this.$hideImage(0);
-    if (key.keyCode == Keymap.Home) {
+    if (key.keyCode == Keymap.Home && !Router.isNavigating()) {
       if (Storage.get('applicationType').includes("dac.native")) {
         this.jumpToRoute("apps");
       } else {
@@ -163,7 +163,7 @@ export default class App extends Router.App {
       }
       return true
     }
-    else if (key.keyCode == Keymap.Inputs_Shortcut) { //for inputs overlay
+    else if (key.keyCode == Keymap.Inputs_Shortcut && !Router.isNavigating()) { //for inputs overlay
       if (Storage.get("applicationType") !== "") {
         if (Router.getActiveHash() === "tv-overlay/inputs") {
           Router.reload();
@@ -195,7 +195,7 @@ export default class App extends Router.App {
       }
       return true
     }
-    else if (key.keyCode == Keymap.Picture_Setting_Shortcut) { //for video settings overlay
+    else if (key.keyCode == Keymap.Picture_Setting_Shortcut && !Router.isNavigating()) { //for video settings overlay
       if (Storage.get("applicationType") !== "") {
         if (Router.getActiveHash() === "tv-overlay/settings") {
           Router.reload();
@@ -227,7 +227,7 @@ export default class App extends Router.App {
       }
       return true;
     }
-    else if (key.keyCode == Keymap.Settings_Shortcut) {
+    else if (key.keyCode == Keymap.Settings_Shortcut && !Router.isNavigating()) {
       console.log(`settings shortcut`)
       if (Storage.get("applicationType") === "") { //launch settings overlay/page depending on the current route.
         if(Router.getActiveHash() === "player" || Router.getActiveHash() === "dtvplayer" || Router.getActiveHash() === "usb/player"){ //player supports settings overlay, so launch it as overlay
@@ -265,11 +265,11 @@ export default class App extends Router.App {
       }
       return true;
     }
-    else if (key.keyCode == Keymap.Guide_Shortcut) {
+    else if (key.keyCode == Keymap.Guide_Shortcut && !Router.isNavigating()) {
       Router.navigate('epg')
       return true
     }
-    else if (key.keyCode == Keymap.Amazon) {
+    else if (key.keyCode == Keymap.Amazon && !Router.isNavigating()) {
       let params = {
         launchLocation: "dedicatedButton",
         appIdentifier: self.appIdentifiers["Amazon"]
@@ -279,7 +279,7 @@ export default class App extends Router.App {
       });
       return true
     }
-    else if (key.keyCode == Keymap.Youtube) {
+    else if (key.keyCode == Keymap.Youtube && !Router.isNavigating()) {
       let params = {
         launchLocation: "dedicatedButton",
         appIdentifier:self.appIdentifiers["YouTube"]
@@ -289,7 +289,7 @@ export default class App extends Router.App {
       });
       return true
     }
-    else if (key.keyCode == Keymap.Netflix) { //launchLocation mapping is in launchApp method in AppApi.js
+    else if (key.keyCode == Keymap.Netflix && !Router.isNavigating()) { //launchLocation mapping is in launchApp method in AppApi.js
       let params = {
         launchLocation: "dedicatedButton",
         appIdentifier:self.appIdentifiers["Netflix"]
@@ -299,7 +299,7 @@ export default class App extends Router.App {
       });
       return true
     }
-    else if(key.keyCode == Keymap.AppCarousel) {
+    else if(key.keyCode == Keymap.AppCarousel && !Router.isNavigating()) {
       if (Storage.get("applicationType") === "") { // if resident app is on focus
         if(Router.getActiveHash() === "menu"){
           return true;
@@ -366,7 +366,7 @@ export default class App extends Router.App {
         powerState = 'DEEP_SLEEP'
       })
       return true
-    } else if (key.keyCode === Keymap.AudioVolumeMute) {
+    } else if (key.keyCode === Keymap.AudioVolumeMute && !Router.isNavigating()) {
       if (Storage.get('applicationType') === ''){
         this.tag("Volume").onVolumeMute();
       } else {
@@ -385,7 +385,7 @@ export default class App extends Router.App {
         }
       }
       return true
-    } else if (key.keyCode == Keymap.AudioVolumeUp) {
+    } else if (key.keyCode == Keymap.AudioVolumeUp && !Router.isNavigating()) {
       if (Storage.get('applicationType') === ''){
         this.tag("Volume").onVolumeKeyUp();
       } else {
@@ -404,7 +404,7 @@ export default class App extends Router.App {
         }
       }
       return true
-    } else if (key.keyCode == Keymap.AudioVolumeDown) {
+    } else if (key.keyCode == Keymap.AudioVolumeDown && !Router.isNavigating()) {
       if (Storage.get('applicationType') === ''){
         this.tag("Volume").onVolumeKeyDown();
       } else {
@@ -492,6 +492,9 @@ export default class App extends Router.App {
       "Amazon":"n:2",
       "Prime":"n:2"
     }
+    if (!availableLanguages.includes(localStorage.getItem('Language'))) {
+      localStorage.setItem('Language', 'English')
+    }
     this.userInactivity();
     appApi.deviceType().then(result => {
       console.log("App detected deviceType as:", ((result.devicetype != null)?result.devicetype:"tv"));
@@ -504,6 +507,32 @@ export default class App extends Router.App {
     })
     thunder.Controller.activate({ callsign: 'org.rdk.System' }).then(result => {
       console.log("App System plugin activation result: " + result)
+      let rfc = "Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.XDial.WolWakeEnable"
+      let rfcList = {rfcList:[rfc]}
+      appApi.getRFCConfig(rfcList).then(rfcStatus => {
+        if (rfcStatus.hasOwnProperty("success") && rfcStatus.success) {
+          if ((rfcStatus.RFCConfig.hasOwnProperty(rfc)) && (rfcStatus.RFCConfig[rfc] === "true")) {
+            appApi.setNetworkStandbyMode().then(result => {
+              if (!result.success) {
+                console.warn("App RFC setNetworkStandbyMode returned false; trying updated API.")
+                let param = {wakeupSources:[
+                  {
+                    "WAKEUPSRC_WIFI": true,
+                    "WAKEUPSRC_IR": true,
+                    "WAKEUPSRC_POWER_KEY": true,
+                    "WAKEUPSRC_CEC": true,
+                    "WAKEUPSRC_LAN": true
+                  }
+                ]}
+                appApi.setWakeupSrcConfiguration(param);
+              }
+            })
+          } else {
+            console.error("App RFC WolWakeEnable response:", JSON.stringify(rfcStatus));
+            console.error("App RFC check of WolWakeEnable failed.");
+          }
+        }
+      })
     }).catch(err => {
       reject(err)
     })
@@ -561,9 +590,6 @@ export default class App extends Router.App {
     })
 
     keyIntercept()
-    if (!availableLanguages.includes(localStorage.getItem('Language'))) {
-      localStorage.setItem('Language', 'English')
-    }
 
     thunder.on('Controller.1', 'all', noti => {
       console.log("App controller notification:", noti)
@@ -893,8 +919,10 @@ export default class App extends Router.App {
       console.warn("App HdmiCec_2 onActiveSourceStatusUpdated discarding.");
     }
   })
-  let currentLanguage=availableLanguageCodes[localStorage.getItem('Language')]
-  appApi.setUILanguage(currentLanguage)
+    let currentLanguage = availableLanguageCodes[localStorage.getItem('Language')]
+    if (currentLanguage.length) {
+      appApi.setUILanguage(currentLanguage)
+    }
   }
 
   _firstEnable() {
@@ -922,7 +950,9 @@ export default class App extends Router.App {
     console.log("App Calling listenToVoiceControl method to activate VoiceControl Plugin")
     this.listenToVoiceControl();
     let updatedLanguage = availableLanguageCodes[localStorage.getItem('Language')]
-    appApi.setUILanguage(updatedLanguage)
+    if (updatedLanguage.length) {
+      appApi.setUILanguage(updatedLanguage)
+    }
     /* Subscribe to Volume status events to report to Alexa. */
     thunder.on('org.rdk.DisplaySettings', 'connectedAudioPortUpdated', notification => {
       console.log("App got connectedAudioPortUpdated: ", notification)
@@ -945,21 +975,27 @@ export default class App extends Router.App {
     });
   }
 
-  listenToVoiceControl() {
+  async listenToVoiceControl() {
     let self = this;
     console.log("App listenToVoiceControl method got called, configuring VoiceControl Plugin")
-    voiceApi.activate().then(() => {
+    await voiceApi.activate().then(() => {
       voiceApi.voiceStatus().then(voiceStatusResp => {
         if (voiceStatusResp.ptt.status != "ready" || !voiceStatusResp.urlPtt.includes("avs://")) {
-          console.error("App voiceStatus says PTT/AVS not ready.");
+          console.error("App voiceStatus says PTT/AVS not ready, enabling it.");
           // TODO: Future -> add option for user to select which Voice service provider.
           // Then configure VoiceControl plugin for that end point.
           // TODO: voiceApi.configureVoice()
+          if (AlexaApi.get().checkAlexaAuthStatus() != "AlexaUserDenied") {
+            AlexaApi.get().setAlexaAuthStatus("")
+            voiceApi.configureVoice({"enable":true}).then(()=>{
+              AlexaApi.get().setAlexaAuthStatus("AlexaAuthPending")
+            });
+          }
         }
       });
       if (AlexaApi.get().checkAlexaAuthStatus() === "AlexaAuthPending") {
         // Reset to trigger the OTP from stack.
-        AlexaApi.get().resetAVSCredentials();
+        // AlexaApi.get().resetAVSCredentials();
       } else if (AlexaApi.get().checkAlexaAuthStatus() === "AlexaHandleError") {
         console.log("App checkAlexaAuthStatus is AlexaHandleError; enableSmartScreen.");
         AlexaApi.get().enableSmartScreen();
@@ -969,7 +1005,7 @@ export default class App extends Router.App {
           for (let i = 0; i < audioport.connectedAudioPorts.length && !audioport.connectedAudioPorts[i].startsWith("SPDIF"); i++) {
             if ((Storage.get("deviceType") == "tv" && audioport.connectedAudioPorts[i].startsWith("SPEAKER")) ||
               (Storage.get("deviceType") != "tv" && audioport.connectedAudioPorts[i].startsWith("HDMI"))) {
-                 appApi.muteStatus(audioport.connectedAudioPorts[i]).then(muteRes =>{
+                 appApi.getMuted(audioport.connectedAudioPorts[i]).then(muteRes =>{
                    appApi.getVolumeLevel(audioport.connectedAudioPorts[i]).then(volres =>{
                   AlexaApi.get().reportVolumeState((volres.success?(Number.isInteger(volres.volumeLevel)? volres.volumeLevel: parseInt(volres.volumeLevel)):undefined), (muteRes.success? muteRes.muted : undefined))
                   })
@@ -979,10 +1015,18 @@ export default class App extends Router.App {
         })
 
         /* Report device language */
-        AlexaApi.get().updateDeviceLanguageInAlexa(availableLanguageCodes[localStorage.getItem('Language')]);
+        if (availableLanguageCodes[localStorage.getItem('Language')].length) {
+          AlexaApi.get().updateDeviceLanguageInAlexa(availableLanguageCodes[localStorage.getItem('Language')]);
+        }
         /* Report device timeZone */
-        let updatedTimeZone = appApi.getZone();
-        AlexaApi.get().updateDeviceTimeZoneInAlexa(updatedTimeZone);
+        appApi.getZone().then(updatedTimeZone => {
+          if (updatedTimeZone.length) {
+            console.log("App updateDeviceTimeZoneInAlexa with zone:", updatedTimeZone)
+            AlexaApi.get().updateDeviceTimeZoneInAlexa(updatedTimeZone);
+          } else {
+            console.error("App getTimezoneDST returned:", updatedTimeZone)
+          }
+        });
       }
 
       console.log("App VoiceControl check if user has denied ALEXA:", AlexaApi.get().checkAlexaAuthStatus())
@@ -997,12 +1041,12 @@ export default class App extends Router.App {
         if(AlexaApi.get().checkAlexaAuthStatus() !== "AlexaUserDenied") {
           if(notification.xr_speech_avs.state_reporter === "authorization_req" || notification.xr_speech_avs.code){
             console.log("Alexa Auth URL is ", notification.xr_speech_avs.url)
-            if (!Router.isNavigating() && appApi.isConnectedToInternet() && (Router.getActiveHash() === "menu")) {
+            if (!Router.isNavigating() && !AlexaApi.get().isSmartScreenActiavated() && Router.getActiveHash() === "menu") {
               console.log("App enableSmartScreen");
               AlexaApi.get().enableSmartScreen();
             }
-            if (Router.getActiveHash() === "menu") {
-              if(Router.getActiveHash() != "AlexaLoginScreen" && Router.getActiveHash() != "CodeScreen") {
+            if ((Router.getActiveHash() === "menu") && (Storage.get("applicationType") === "")) {
+              if(Router.getActiveHash() != "AlexaLoginScreen" && Router.getActiveHash() != "CodeScreen" && !Router.isNavigating()) {
                 console.log("Routing to Alexa login page")
                 Router.navigate("AlexaLoginScreen")
               }
@@ -1015,7 +1059,7 @@ export default class App extends Router.App {
               Router.navigate("SuccessScreen")
             } else if ((notification.xr_speech_avs.state === "uninitialized") || (notification.xr_speech_avs.state === "authorizing")) {
               AlexaApi.get().setAlexaAuthStatus("AlexaAuthPending")
-            } else if (notification.xr_speech_avs.state === "unrecoverable error") {
+            } else if ((notification.xr_speech_avs.state === "unrecoverable error") && (Storage.get("applicationType") === "")) {
               // Could be AUTH token Timeout; refresh it.
               Router.navigate("FailureScreen")
             }
@@ -1256,16 +1300,7 @@ export default class App extends Router.App {
               VolumePayload.msgPayload.event.header.messageId = header.messageId
               VolumePayload.msgPayload.event.payload.volume = payload.volume
               VolumePayload.msgPayload.event.payload.muted = payload.mute
-              appApi.getConnectedAudioPorts().then(audioport => {
-                for (let i = 0; i < audioport.connectedAudioPorts.length && !audioport.connectedAudioPorts[i].startsWith("SPDIF"); i++) {
-                  if ((Storage.get("deviceType") == "tv" && audioport.connectedAudioPorts[i].startsWith("SPEAKER")) ||
-                    (Storage.get("deviceType") != "tv" && audioport.connectedAudioPorts[i].startsWith("HDMI"))) {
-                      appApi.audio_mute(audioport.connectedAudioPorts[i], VolumePayload.msgPayload.event.payload.muted).then(()=>{
-                      this.tag("Volume").onVolumeMute()
-                    });
-                  }
-                }
-              });
+              this.tag("Volume").onVolumeMute(payload.mute)
             }
           }
           else if (header.namespace === "ExternalMediaPlayer") {
